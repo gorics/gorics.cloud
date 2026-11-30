@@ -24,7 +24,6 @@
             overflow: hidden;
         }
 
-        /* --- 신비로운 배경 효과 --- */
         .universe-bg {
             position: fixed;
             top: 0;
@@ -35,7 +34,6 @@
             background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
         }
 
-        /* 부드러운 오로라/네뷸라 효과 */
         .nebula {
             position: absolute;
             width: 600px;
@@ -48,7 +46,6 @@
             transition: transform 0.2s ease-out;
         }
 
-        /* 움직이는 별들 */
         .star {
             position: absolute;
             background: white;
@@ -62,7 +59,6 @@
             50% { opacity: 1; transform: scale(1.2); }
         }
 
-        /* --- 카드 디자인 --- */
         .mystic-card {
             background: rgba(15, 23, 42, 0.6);
             backdrop-filter: blur(20px);
@@ -83,7 +79,6 @@
             50% { transform: translateY(-15px); }
         }
 
-        /* 로고 시머 효과 */
         .brand-logo {
             font-family: 'Outfit', sans-serif;
             font-size: 2.75rem;
@@ -100,7 +95,6 @@
             to { background-position: 200% center; }
         }
 
-        /* --- 버튼 스타일 --- */
         .link-btn {
             display: flex;
             align-items: center;
@@ -146,7 +140,6 @@
             filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.3));
         }
 
-        /* 하단 텍스트 스타일 */
         .footer-info {
             margin-top: 2rem;
             font-size: 10px;
@@ -157,18 +150,14 @@
     </style>
 </head>
 <body>
-    <!-- 배경 요소 -->
     <div class="universe-bg" id="universe"></div>
     <div class="nebula" id="nebula"></div>
 
     <div class="mystic-card">
-        <!-- 간판 -->
         <h1 class="brand-logo">gorics.cloud</h1>
         <p class="text-slate-400 text-sm mt-2 mb-10 tracking-[0.3em] font-light uppercase opacity-80">One Peace Universe</p>
 
-        <!-- 링크 리스트 -->
         <div class="space-y-3">
-            <!-- 틱톡 링크 (요청하신 @lemontree919 계정) -->
             <a href="https://www.tiktok.com/@lemontree919" target="_blank" class="link-btn group">
                 <svg class="tiktok-icon mr-3 transition-transform group-hover:rotate-[15deg]" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.17-2.89-.6-4.13-1.47V13.3c0 1.97-.5 3.98-1.78 5.48-1.43 1.74-3.72 2.71-5.96 2.5-2.65-.16-5.06-2-5.95-4.51-.98-2.66-.4-5.83 1.54-7.85 1.55-1.72 3.95-2.58 6.22-2.19v4.18c-1.12-.2-2.31.06-3.15.86-1.12 1-1.39 2.82-.55 4.07.72 1.16 2.19 1.75 3.5 1.41 1.09-.23 1.95-1.22 2.06-2.32.06-1.58.03-3.17.04-4.75V0h-.24z"/>
@@ -176,20 +165,33 @@
                 <span class="tracking-wide">@one_peace TikTok</span>
             </a>
 
-            <!-- 공부 중임을 나타내는 신비로운 플레이스홀더 -->
-            <div class="link-btn opacity-25 cursor-default group">
-                <span class="text-xs italic group-hover:text-indigo-300 transition-colors">Study in Progress... ✍️</span>
-            </div>
+            <a href="/study/krgeo/" class="link-btn group">
+                <span class="tracking-wide">📚 한국지리 집중 학습</span>
+            </a>
+
+            <a href="/news/" class="link-btn group">
+                <span class="tracking-wide">📰 News Archive</span>
+            </a>
+
+            <a href="/fruit-fly-lab/" class="link-btn group">
+                <span class="tracking-wide">🐛 Fruit Fly Lab</span>
+            </a>
+
+            <a href="/artist-fly/" class="link-btn group">
+                <span class="tracking-wide">🎨 Artist Fly</span>
+            </a>
+
+            <a href="/runtime-bridge/" class="link-btn group">
+                <span class="tracking-wide">⚡ Runtime Bridge</span>
+            </a>
         </div>
 
-        <!-- 하단 푸터 -->
         <footer class="footer-info">
             &copy; GORICS.CLOUD 
         </footer>
     </div>
 
     <script>
-        // 배경 별 생성 로직
         const universe = document.getElementById('universe');
         const starCount = 100;
 
@@ -206,7 +208,6 @@
             universe.appendChild(star);
         }
 
-        // 오로라(Nebula) 마우스 인터랙션
         const nebula = document.getElementById('nebula');
         let mouseX = window.innerWidth / 2, mouseY = window.innerHeight / 2;
         let nebulaX = mouseX, nebulaY = mouseY;
@@ -216,9 +217,7 @@
             mouseY = e.clientY;
         });
 
-        // 부드러운 애니메이션 루프
         function animate() {
-            // Easing 적용 (0.05 속도로 부드럽게 추적)
             nebulaX += (mouseX - nebulaX) * 0.05;
             nebulaY += (mouseY - nebulaY) * 0.05;
             
