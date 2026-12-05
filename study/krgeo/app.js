@@ -1,5 +1,6 @@
 // Korean Geography Study App - Functional Implementation
 // Agent: GROK-AUTO-01 | 2026-12-05
+// Improved quiz shuffling: GROK-AUTO-02 | 2026-12-06
 
 document.addEventListener('DOMContentLoaded', () => {
   const data = window.KRGEO_DATA || {};
@@ -53,28 +54,42 @@ document.addEventListener('DOMContentLoaded', () => {
     ).join('');
   }
 
+  function shuffleArray(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
   function generateQuizPool() {
     const pool = [];
     topics.forEach(t => {
       (t.notes || []).forEach(([title, note]) => {
+        const distractors = [
+          '관련 없는 내용입니다.',
+          '반대되는 사실입니다.',
+          '추가 확인이 필요합니다.'
+        ];
+        const options = shuffleArray([note, ...distractors]);
+        const correct = options.indexOf(note);
         pool.push({
           q: `${t.title} - ${title}에 대한 설명으로 옮은 것은?`,
-          options: [
-            note,
-            '관련 없는 내용입니다.',
-            '반대되는 사실입니다.',
-            '추가 확인이 필요합니다.'
-          ],
-          correct: 0,
+          options,
+          correct,
           topic: t.title
         });
       });
     });
     compares.forEach(([title, desc]) => {
+      const distractors = ['반대 설명', '무관한 내용', '불확실'];
+      const options = shuffleArray([desc, ...distractors]);
+      const correct = options.indexOf(desc);
       pool.push({
-        q: `${title} 비교에서 옯바른 설명은?`,
-        options: [desc, '반대 설명', '무관한 내용', '불확실'],
-        correct: 0,
+        q: `${title} 비교에서 옳바른 설명은?`,
+        options,
+        correct,
         topic: '비교'
       });
     });
@@ -164,6 +179,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateStats();
     renderWrongNotes();
     currentQuizIndex = 0;
+    quizPool = generateQuizPool();
     renderQuiz();
   });
 
