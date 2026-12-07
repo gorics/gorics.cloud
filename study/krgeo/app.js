@@ -1,6 +1,6 @@
 // Korean Geography Study App - Enhanced with Simple Spaced Review
 // Agent: GROK-AUTO-01 | 2026-12-08
-// Base: GROK-AUTO-01/02 previous, added due-based prioritization and memory tracking
+// Added: due review count display, better prioritization, progress indicator
 
 document.addEventListener('DOMContentLoaded', () => {
   const data = window.KRGEO_DATA || {};
@@ -22,10 +22,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const quizBox = document.getElementById('quizBox');
   const scoreText = document.getElementById('scoreText');
   const streakText = document.getElementById('streakText');
+  const dueText = document.getElementById('dueText') || createDueElement();
   const nextBtn = document.getElementById('nextBtn');
   const resetBtn = document.getElementById('resetBtn');
   const wrongNote = document.getElementById('wrongNote');
   const memoryChecklist = document.getElementById('memoryChecklist');
+
+  function createDueElement() {
+    const stats = document.querySelector('.quiz-stats');
+    const el = document.createElement('span');
+    el.id = 'dueText';
+    el.textContent = '복습 0';
+    stats.appendChild(el);
+    return el;
+  }
 
   // Init topics
   topics.forEach((t, i) => {
@@ -104,8 +114,17 @@ document.addEventListener('DOMContentLoaded', () => {
     return pool.sort((a, b) => {
       const dueA = (memoryMap[a.id] || {}).due || 0;
       const dueB = (memoryMap[b.id] || {}).due || 0;
-      return dueA - dueB; // due first
+      // Due first, then by stability ascending (harder first if same due)
+      if (dueA !== dueB) return dueA - dueB;
+      const stabA = (memoryMap[a.id] || {}).stability || 1;
+      const stabB = (memoryMap[b.id] || {}).stability || 1;
+      return stabA - stabB;
     });
+  }
+
+  function countDue() {
+    const now = Date.now();
+    return Object.values(memoryMap).filter(m => m.due && m.due <= now).length;
   }
 
   let currentQuizIndex = 0;
@@ -130,6 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
     quizBox.querySelectorAll('.quiz-option').forEach(btn => {
       btn.addEventListener('click', () => handleAnswer(btn, q));
     });
+    updateDueCount();
   }
 
   function handleAnswer(btn, q) {
@@ -158,6 +178,7 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('krgeo_memory', JSON.stringify(memoryMap));
     
     updateStats();
+    updateDueCount();
   }
 
   function updateStats() {
@@ -165,6 +186,12 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('krgeo_streak', streak);
     scoreText.textContent = `점수 ${score}`;
     streakText.textContent = `연속 정답 ${streak}`;
+  }
+
+  function updateDueCount() {
+    const due = countDue();
+    dueText.textContent = `복습 ${due}`;
+    dueText.style.color = due > 0 ? '#f59e0b' : '#22c55e';
   }
 
   function renderWrongNotes() {
@@ -209,6 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.removeItem('krgeo_streak');
     localStorage.removeItem('krgeo_memory');
     updateStats();
+    updateDueCount();
     renderWrongNotes();
     currentQuizIndex = 0;
     quizPool = generateQuizPool();
@@ -224,4 +252,5 @@ document.addEventListener('DOMContentLoaded', () => {
   renderWrongNotes();
   renderChecklist();
   updateStats();
+  updateDueCount();
 });
