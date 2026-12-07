@@ -1,6 +1,6 @@
-// Korean Geography Study App - Functional Implementation
-// Agent: GROK-AUTO-01 | 2026-12-05
-// Improved quiz shuffling: GROK-AUTO-02 | 2026-12-06
+// Korean Geography Study App - Enhanced with Simple Spaced Review
+// Agent: GROK-AUTO-01 | 2026-12-08
+// Base: GROK-AUTO-01/02 previous, added due-based prioritization and memory tracking
 
 document.addEventListener('DOMContentLoaded', () => {
   const data = window.KRGEO_DATA || {};
@@ -8,11 +8,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const compares = data.compares || [];
   const examSense = data.examSense || [];
 
-  // State
-  let currentTopicIndex = 0;
-  let score = 0;
-  let streak = 0;
+  // State with persistence
+  let score = parseInt(localStorage.getItem('krgeo_score') || '0');
+  let streak = parseInt(localStorage.getItem('krgeo_streak') || '0');
   let wrongNotes = JSON.parse(localStorage.getItem('krgeo_wrong') || '[]');
+  let memoryMap = JSON.parse(localStorage.getItem('krgeo_memory') || '{}'); // key: quiz id -> {last, stability, due}
   let quizPool = generateQuizPool();
 
   // Elements
@@ -65,6 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function generateQuizPool() {
     const pool = [];
+    let id = 0;
     topics.forEach(t => {
       (t.notes || []).forEach(([title, note]) => {
         const distractors = [
@@ -75,6 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const options = shuffleArray([note, ...distractors]);
         const correct = options.indexOf(note);
         pool.push({
+          id: `topic-${id++}`,
           q: `${t.title} - ${title}에 대한 설명으로 옮은 것은?`,
           options,
           correct,
@@ -87,13 +89,23 @@ document.addEventListener('DOMContentLoaded', () => {
       const options = shuffleArray([desc, ...distractors]);
       const correct = options.indexOf(desc);
       pool.push({
-        q: `${title} 비교에서 옳바른 설명은?`,
+        id: `cmp-${id++}`,
+        q: `${title} 비교에서 올바른 설명은?`,
         options,
         correct,
         topic: '비교'
       });
     });
-    return pool.sort(() => Math.random() - 0.5);
+    return prioritizeDue(pool);
+  }
+
+  function prioritizeDue(pool) {
+    const now = Date.now();
+    return pool.sort((a, b) => {
+      const dueA = (memoryMap[a.id] || {}).due || 0;
+      const dueB = (memoryMap[b.id] || {}).due || 0;
+      return dueA - dueB; // due first
+    });
   }
 
   let currentQuizIndex = 0;
@@ -104,9 +116,11 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const q = quizPool[currentQuizIndex % quizPool.length];
+    const mem = memoryMap[q.id] || {};
+    const dueInfo = mem.due && mem.due < Date.now() ? ' <span style="color:#f59e0b">(복습 권장)</span>' : '';
     quizBox.innerHTML = `
       <div class="quiz-question">
-        <h3>${q.q}</h3>
+        <h3>${q.q}${dueInfo}</h3>
         <p style="color:var(--muted);font-size:14px;">주제: ${q.topic}</p>
       </div>
       <div class="quiz-options">
@@ -123,19 +137,32 @@ document.addEventListener('DOMContentLoaded', () => {
     const isCorrect = idx === q.correct;
     btn.classList.add(isCorrect ? 'correct' : 'wrong');
     quizBox.querySelectorAll('.quiz-option').forEach(b => b.disabled = true);
+    
+    // Simple FSRS-like update
+    const now = Date.now();
+    const prev = memoryMap[q.id] || { stability: 1, last: now };
+    let newStability = prev.stability;
     if (isCorrect) {
+      newStability = Math.min(prev.stability * 2.2, 60); // days
       score++;
       streak++;
     } else {
+      newStability = Math.max(prev.stability * 0.5, 0.5);
       streak = 0;
       wrongNotes.push({ q: q.q, correct: q.options[q.correct], time: new Date().toISOString() });
       localStorage.setItem('krgeo_wrong', JSON.stringify(wrongNotes.slice(-50)));
       renderWrongNotes();
     }
+    const intervalMs = newStability * 24 * 60 * 60 * 1000;
+    memoryMap[q.id] = { last: now, stability: newStability, due: now + intervalMs };
+    localStorage.setItem('krgeo_memory', JSON.stringify(memoryMap));
+    
     updateStats();
   }
 
   function updateStats() {
+    localStorage.setItem('krgeo_score', score);
+    localStorage.setItem('krgeo_streak', streak);
     scoreText.textContent = `점수 ${score}`;
     streakText.textContent = `연속 정답 ${streak}`;
   }
@@ -162,12 +189,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   topicSelect.addEventListener('change', (e) => {
-    currentTopicIndex = parseInt(e.target.value);
-    renderTopic(currentTopicIndex);
+    const idx = parseInt(e.target.value);
+    renderTopic(idx);
   });
 
   nextBtn.addEventListener('click', () => {
     currentQuizIndex++;
+    quizPool = prioritizeDue(quizPool); // re-prioritize
     renderQuiz();
   });
 
@@ -175,7 +203,11 @@ document.addEventListener('DOMContentLoaded', () => {
     score = 0;
     streak = 0;
     wrongNotes = [];
+    memoryMap = {};
     localStorage.removeItem('krgeo_wrong');
+    localStorage.removeItem('krgeo_score');
+    localStorage.removeItem('krgeo_streak');
+    localStorage.removeItem('krgeo_memory');
     updateStats();
     renderWrongNotes();
     currentQuizIndex = 0;
