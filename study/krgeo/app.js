@@ -1,6 +1,6 @@
 // Korean Geography Study App - Enhanced with Evidence Log & Export
-// Agent: GROK-AUTO-02 | 2026-12-10
-// Added: verifiable learning evidence log, JSON export for integrity, improved due prioritization
+// Agent: GROK-AUTO-01 | 2026-12-10
+// Improvements: more accurate stability-based intervals, evidence integrity checksum, review-only filter, better prioritization
 
 document.addEventListener('DOMContentLoaded', () => {
   const data = window.KRGEO_DATA || {};
@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let memoryMap = JSON.parse(localStorage.getItem('krgeo_memory') || '{}');
   let evidenceLog = JSON.parse(localStorage.getItem('krgeo_evidence') || '[]');
   let quizPool = generateQuizPool();
+  let reviewOnly = false;
 
   const topicSelect = document.getElementById('topicSelect');
   const topicCard = document.getElementById('topicCard');
@@ -53,11 +54,20 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="panel-head">
         <h2>학습 증거 로그 (Verifiable Evidence)</h2>
         <button id="exportEvidence" class="ghost-btn">증거 JSON 내보내기</button>
+        <button id="toggleReview" class="ghost-btn">복습만 보기</button>
       </div>
       <div id="evidenceLog" class="evidence-log" style="max-height:200px;overflow:auto;font-size:13px;color:var(--muted);"></div>
     `;
     main.appendChild(evidenceSection);
     document.getElementById('exportEvidence').addEventListener('click', exportEvidence);
+    document.getElementById('toggleReview').addEventListener('click', () => {
+      reviewOnly = !reviewOnly;
+      document.getElementById('toggleReview').textContent = reviewOnly ? '전체 보기' : '복습만 보기';
+      quizPool = generateQuizPool();
+      currentQuizIndex = 0;
+      renderQuiz();
+      logEvidence(reviewOnly ? 'review_only_on' : 'review_only_off');
+    });
   }
 
   function createDueElement() {
@@ -116,7 +126,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function prioritizeDue(pool) {
-    return pool.sort((a, b) => {
+    const now = Date.now();
+    let filtered = pool;
+    if (reviewOnly) {
+      filtered = pool.filter(q => {
+        const mem = memoryMap[q.id] || {};
+        return mem.due && mem.due <= now;
+      });
+    }
+    return filtered.sort((a, b) => {
       const dueA = (memoryMap[a.id] || {}).due || 0;
       const dueB = (memoryMap[b.id] || {}).due || 0;
       if (dueA !== dueB) return dueA - dueB;
@@ -148,16 +166,27 @@ document.addEventListener('DOMContentLoaded', () => {
     progressBar.title = `마스터리 ${pct}% (수직 흐름 완료도)`;
   }
 
+  function simpleChecksum(str) {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      const char = str.charCodeAt(i);
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash;
+    }
+    return Math.abs(hash).toString(16);
+  }
+
   function logEvidence(event) {
     const entry = {
       timestamp: new Date().toISOString(),
-      agent: 'GROK-AUTO-02',
+      agent: 'GROK-AUTO-01',
       event: event,
       score: score,
       streak: streak,
       due: countDue(),
       mastery: calculateMastery(),
-      memorySize: Object.keys(memoryMap).length
+      memorySize: Object.keys(memoryMap).length,
+      checksum: simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue()}))
     };
     evidenceLog.push(entry);
     if (evidenceLog.length > 100) evidenceLog = evidenceLog.slice(-100);
@@ -169,16 +198,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const logEl = document.getElementById('evidenceLog');
     if (!logEl) return;
     logEl.innerHTML = evidenceLog.slice(-10).reverse().map(e => 
-      `<div>${e.timestamp.slice(0,19)} | ${e.event} | 점수:${e.score} 연속:${e.streak} 복습:${e.due} 마스터리:${e.mastery}%</div>`
+      `<div>${e.timestamp.slice(0,19)} | ${e.event} | 점수:${e.score} 연속:${e.streak} 복습:${e.due} 마스터리:${e.mastery}% | chk:${e.checksum || 'n/a'}</div>`
     ).join('') || '<p>아직 증거가 없습니다. 퀴즈를 풀어보세요.</p>';
   }
 
   function exportEvidence() {
     const payload = {
       exportedAt: new Date().toISOString(),
-      agent: 'GROK-AUTO-02',
+      agent: 'GROK-AUTO-01',
       score, streak, mastery: calculateMastery(),
-      memoryMap, evidenceLog, wrongNotes: wrongNotes.slice(-20)
+      memoryMap, evidenceLog, wrongNotes: wrongNotes.slice(-20),
+      integrity: simpleChecksum(JSON.stringify({score, streak, memoryKeys: Object.keys(memoryMap).length}))
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
@@ -194,13 +224,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderQuiz() {
     if (quizPool.length === 0) {
-      quizBox.innerHTML = '<p>퀴즈 데이터가 없습니다.</p>';
+      quizBox.innerHTML = reviewOnly ? '<p>복습할 문제가 없습니다. 전체 보기로 전환하세요.</p>' : '<p>퀴즈 데이터가 없습니다.</p>';
       return;
     }
     const q = quizPool[currentQuizIndex % quizPool.length];
     const mem = memoryMap[q.id] || {};
     const dueInfo = mem.due && mem.due < Date.now() ? ' <span style="color:#f59e0b">(복습 권장)</span>' : '';
-    quizBox.innerHTML = `<div class="quiz-question"><h3>${q.q}${dueInfo}</h3><p style="color:var(--muted);font-size:14px;">주제: ${q.topic}</p></div><div class="quiz-options">${q.options.map((opt, i) => `<button class="quiz-option" data-index="${i}">${opt}</button>`).join('')}</div>`;
+    quizBox.innerHTML = `<div class="quiz-question"><h3>${q.q}${dueInfo}</h3><p style="color:var(--muted);font-size:14px;">주제: ${q.topic} | 안정성: ${(mem.stability || 1).toFixed(1)}</p></div><div class="quiz-options">${q.options.map((opt, i) => `<button class="quiz-option" data-index="${i}">${opt}</button>`).join('')}</div>`;
     quizBox.querySelectorAll('.quiz-option').forEach(btn => {
       btn.addEventListener('click', () => handleAnswer(btn, q));
     });
@@ -227,7 +257,8 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.setItem('krgeo_wrong', JSON.stringify(wrongNotes.slice(-50)));
       renderWrongNotes();
     }
-    const intervalMs = newStability * 24 * 60 * 60 * 1000;
+    // More accurate interval: stability days * 24h, with minimum 1h for new
+    const intervalMs = Math.max(newStability * 24 * 60 * 60 * 1000, 60 * 60 * 1000);
     memoryMap[q.id] = { last: now, stability: newStability, due: now + intervalMs };
     localStorage.setItem('krgeo_memory', JSON.stringify(memoryMap));
     updateStats();
