@@ -1,6 +1,7 @@
-// Korean Geography Study App - Enhanced with Evidence Log & Export
-// Agent: GROK-AUTO-01 | 2026-12-10
-// Improvements: more accurate stability-based intervals, evidence integrity checksum, review-only filter, better prioritization
+// Korean Geography Study App - Enhanced with Grade-Based FSRS-like Scheduling
+// Agent: GROK-AUTO-02 | 2026-12-10
+// Added: After answer, grade buttons (Again/Hard/Good/Easy) for better interval calculation
+// Builds on GROK-AUTO-01 evidence log, review-only, checksum, prioritization
 
 document.addEventListener('DOMContentLoaded', () => {
   const data = window.KRGEO_DATA || {};
@@ -176,17 +177,18 @@ document.addEventListener('DOMContentLoaded', () => {
     return Math.abs(hash).toString(16);
   }
 
-  function logEvidence(event) {
+  function logEvidence(event, extra = {}) {
     const entry = {
       timestamp: new Date().toISOString(),
-      agent: 'GROK-AUTO-01',
+      agent: 'GROK-AUTO-02',
       event: event,
       score: score,
       streak: streak,
       due: countDue(),
       mastery: calculateMastery(),
       memorySize: Object.keys(memoryMap).length,
-      checksum: simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue()}))
+      checksum: simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue()})),
+      ...extra
     };
     evidenceLog.push(entry);
     if (evidenceLog.length > 100) evidenceLog = evidenceLog.slice(-100);
@@ -205,7 +207,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function exportEvidence() {
     const payload = {
       exportedAt: new Date().toISOString(),
-      agent: 'GROK-AUTO-01',
+      agent: 'GROK-AUTO-02',
       score, streak, mastery: calculateMastery(),
       memoryMap, evidenceLog, wrongNotes: wrongNotes.slice(-20),
       integrity: simpleChecksum(JSON.stringify({score, streak, memoryKeys: Object.keys(memoryMap).length}))
@@ -243,28 +245,61 @@ document.addEventListener('DOMContentLoaded', () => {
     const isCorrect = idx === q.correct;
     btn.classList.add(isCorrect ? 'correct' : 'wrong');
     quizBox.querySelectorAll('.quiz-option').forEach(b => b.disabled = true);
+
+    // Show grade buttons
+    const gradeDiv = document.createElement('div');
+    gradeDiv.className = 'grade-buttons';
+    gradeDiv.style.cssText = 'margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;';
+    gradeDiv.innerHTML = `
+      <button class="ghost-btn" data-grade="again">Again (다시)</button>
+      <button class="ghost-btn" data-grade="hard">Hard (어려움)</button>
+      <button class="primary-btn" data-grade="good">Good (보통)</button>
+      <button class="ghost-btn" data-grade="easy">Easy (쉬움)</button>
+    `;
+    quizBox.appendChild(gradeDiv);
+    gradeDiv.querySelectorAll('button').forEach(gbtn => {
+      gbtn.addEventListener('click', () => applyGrade(gbtn.dataset.grade, q, isCorrect));
+    });
+  }
+
+  function applyGrade(grade, q, isCorrect) {
     const now = Date.now();
     const prev = memoryMap[q.id] || { stability: 1, last: now };
-    let newStability = prev.stability;
-    if (isCorrect) {
-      newStability = Math.min(prev.stability * 2.2, 60);
+    let factor = 1.0;
+    if (grade === 'again') factor = 0.4;
+    else if (grade === 'hard') factor = 0.8;
+    else if (grade === 'good') factor = isCorrect ? 2.2 : 1.2;
+    else if (grade === 'easy') factor = isCorrect ? 3.0 : 1.5;
+    let newStability = Math.max(prev.stability * factor, 0.5);
+    newStability = Math.min(newStability, 90);
+
+    if (isCorrect && (grade === 'good' || grade === 'easy')) {
       score++;
       streak++;
     } else {
-      newStability = Math.max(prev.stability * 0.5, 0.5);
       streak = 0;
-      wrongNotes.push({ q: q.q, correct: q.options[q.correct], time: new Date().toISOString() });
-      localStorage.setItem('krgeo_wrong', JSON.stringify(wrongNotes.slice(-50)));
-      renderWrongNotes();
+      if (!isCorrect || grade === 'again') {
+        wrongNotes.push({ q: q.q, correct: q.options[q.correct], time: new Date().toISOString(), grade });
+        localStorage.setItem('krgeo_wrong', JSON.stringify(wrongNotes.slice(-50)));
+        renderWrongNotes();
+      }
     }
-    // More accurate interval: stability days * 24h, with minimum 1h for new
-    const intervalMs = Math.max(newStability * 24 * 60 * 60 * 1000, 60 * 60 * 1000);
-    memoryMap[q.id] = { last: now, stability: newStability, due: now + intervalMs };
+
+    const intervalMs = Math.max(newStability * 24 * 60 * 60 * 1000, 30 * 60 * 1000);
+    memoryMap[q.id] = { last: now, stability: newStability, due: now + intervalMs, lastGrade: grade };
     localStorage.setItem('krgeo_memory', JSON.stringify(memoryMap));
     updateStats();
     updateDueCount();
     updateProgress();
-    logEvidence(isCorrect ? 'quiz_correct' : 'quiz_wrong');
+    logEvidence('quiz_graded', { grade, isCorrect, stability: newStability.toFixed(1) });
+
+    // Remove grade buttons and show next hint
+    const gradeDiv = quizBox.querySelector('.grade-buttons');
+    if (gradeDiv) gradeDiv.remove();
+    const nextHint = document.createElement('p');
+    nextHint.style.cssText = 'color:var(--muted);margin-top:8px;';
+    nextHint.textContent = `등급 적용됨: ${grade} | 새 안정성 ${newStability.toFixed(1)}일`;
+    quizBox.appendChild(nextHint);
   }
 
   function updateStats() {
@@ -285,7 +320,7 @@ document.addEventListener('DOMContentLoaded', () => {
       wrongNote.innerHTML = '<p style="color:var(--muted)">아직 오답이 없습니다.</p>';
       return;
     }
-    wrongNote.innerHTML = wrongNotes.slice(-10).reverse().map(n => `<div class="wrong-item"><h4>${n.q}</h4><p>정답: ${n.correct}</p></div>`).join('');
+    wrongNote.innerHTML = wrongNotes.slice(-10).reverse().map(n => `<div class="wrong-item"><h4>${n.q}</h4><p>정답: ${n.correct} (${n.grade || 'auto'})</p></div>`).join('');
   }
 
   function renderChecklist() {
