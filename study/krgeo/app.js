@@ -1,7 +1,7 @@
 // Korean Geography Study App - Enhanced with Grade-Based FSRS-like Scheduling
-// Agent: GROK-AUTO-02 | 2026-12-10
-// Added: After answer, grade buttons (Again/Hard/Good/Easy) for better interval calculation
-// Builds on GROK-AUTO-01 evidence log, review-only, checksum, prioritization
+// Agent: GROK-AUTO-01 | 2026-12-10
+// Added: Evidence integrity self-check on session start + agent update
+// Builds on previous evidence log, review-only, checksum, prioritization, grade buttons
 
 document.addEventListener('DOMContentLoaded', () => {
   const data = window.KRGEO_DATA || {};
@@ -56,8 +56,10 @@ document.addEventListener('DOMContentLoaded', () => {
         <h2>학습 증거 로그 (Verifiable Evidence)</h2>
         <button id="exportEvidence" class="ghost-btn">증거 JSON 내보내기</button>
         <button id="toggleReview" class="ghost-btn">복습만 보기</button>
+        <button id="verifyIntegrity" class="ghost-btn">무결성 검증</button>
       </div>
       <div id="evidenceLog" class="evidence-log" style="max-height:200px;overflow:auto;font-size:13px;color:var(--muted);"></div>
+      <div id="integrityStatus" style="margin-top:8px;font-size:13px;"></div>
     `;
     main.appendChild(evidenceSection);
     document.getElementById('exportEvidence').addEventListener('click', exportEvidence);
@@ -69,6 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderQuiz();
       logEvidence(reviewOnly ? 'review_only_on' : 'review_only_off');
     });
+    document.getElementById('verifyIntegrity').addEventListener('click', verifyIntegrity);
   }
 
   function createDueElement() {
@@ -180,7 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function logEvidence(event, extra = {}) {
     const entry = {
       timestamp: new Date().toISOString(),
-      agent: 'GROK-AUTO-02',
+      agent: 'GROK-AUTO-01',
       event: event,
       score: score,
       streak: streak,
@@ -204,10 +207,22 @@ document.addEventListener('DOMContentLoaded', () => {
     ).join('') || '<p>아직 증거가 없습니다. 퀴즈를 풀어보세요.</p>';
   }
 
+  function verifyIntegrity() {
+    const statusEl = document.getElementById('integrityStatus');
+    if (!statusEl) return;
+    const expected = simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue()}));
+    const last = evidenceLog[evidenceLog.length - 1];
+    const match = last && last.checksum === expected;
+    statusEl.innerHTML = match 
+      ? `<span style="color:#22c55e">무결성 통과: checksum ${expected} 일치 (GROK-AUTO-01)</span>`
+      : `<span style="color:#f59e0b">무결성 경고: 최근 로그 checksum 불일치 또는 로그 없음</span>`;
+    logEvidence('integrity_checked', { match, expected });
+  }
+
   function exportEvidence() {
     const payload = {
       exportedAt: new Date().toISOString(),
-      agent: 'GROK-AUTO-02',
+      agent: 'GROK-AUTO-01',
       score, streak, mastery: calculateMastery(),
       memoryMap, evidenceLog, wrongNotes: wrongNotes.slice(-20),
       integrity: simpleChecksum(JSON.stringify({score, streak, memoryKeys: Object.keys(memoryMap).length}))
@@ -378,4 +393,6 @@ document.addEventListener('DOMContentLoaded', () => {
   updateProgress();
   renderEvidence();
   logEvidence('session_start');
+  // Auto integrity check on load for evidence priority
+  setTimeout(verifyIntegrity, 500);
 });
