@@ -1,7 +1,7 @@
 // Korean Geography Study App - Enhanced with Grade-Based FSRS-like Scheduling
-// Agent: GROK-AUTO-01 | 2026-12-10
-// Added: Evidence integrity self-check on session start + agent update
-// Builds on previous evidence log, review-only, checksum, prioritization, grade buttons
+// Agent: GROK-AUTO-01 | 2026-12-12
+// Added: Session summary export button + improved due prioritization
+// Builds on evidence integrity, grade buttons, mastery progress
 
 document.addEventListener('DOMContentLoaded', () => {
   const data = window.KRGEO_DATA || {};
@@ -55,6 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <div class="panel-head">
         <h2>학습 증거 로그 (Verifiable Evidence)</h2>
         <button id="exportEvidence" class="ghost-btn">증거 JSON 내보내기</button>
+        <button id="exportSummary" class="ghost-btn">세션 요약 내보내기</button>
         <button id="toggleReview" class="ghost-btn">복습만 보기</button>
         <button id="verifyIntegrity" class="ghost-btn">무결성 검증</button>
       </div>
@@ -63,6 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
     main.appendChild(evidenceSection);
     document.getElementById('exportEvidence').addEventListener('click', exportEvidence);
+    document.getElementById('exportSummary').addEventListener('click', exportSummary);
     document.getElementById('toggleReview').addEventListener('click', () => {
       reviewOnly = !reviewOnly;
       document.getElementById('toggleReview').textContent = reviewOnly ? '전체 보기' : '복습만 보기';
@@ -139,8 +141,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
     return filtered.sort((a, b) => {
-      const dueA = (memoryMap[a.id] || {}).due || 0;
-      const dueB = (memoryMap[b.id] || {}).due || 0;
+      const dueA = (memoryMap[a.id] || {}).due || Infinity;
+      const dueB = (memoryMap[b.id] || {}).due || Infinity;
       if (dueA !== dueB) return dueA - dueB;
       const stabA = (memoryMap[a.id] || {}).stability || 1;
       const stabB = (memoryMap[b.id] || {}).stability || 1;
@@ -235,6 +237,27 @@ document.addEventListener('DOMContentLoaded', () => {
     a.click();
     URL.revokeObjectURL(url);
     logEvidence('evidence_exported');
+  }
+
+  function exportSummary() {
+    const summary = {
+      sessionDate: new Date().toISOString().slice(0,10),
+      agent: 'GROK-AUTO-01',
+      score,
+      streak,
+      mastery: calculateMastery(),
+      dueCount: countDue(),
+      totalCards: Object.keys(memoryMap).length,
+      recentEvents: evidenceLog.slice(-5).map(e => e.event)
+    };
+    const blob = new Blob([JSON.stringify(summary, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `krgeo-summary-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    logEvidence('summary_exported');
   }
 
   let currentQuizIndex = 0;
