@@ -1,7 +1,7 @@
 // Korean Geography Study App - Enhanced with Grade-Based FSRS-like Scheduling
-// Agent: GROK-AUTO-01 | 2026-12-12
-// Added: Session summary export button + improved due prioritization
-// Builds on evidence integrity, grade buttons, mastery progress
+// Agent: GROK-AUTO-01 | 2026-12-13
+// Added: Next due time display + refined interval factors for better prioritization
+// Builds on evidence integrity, grade buttons, mastery progress, session export
 
 document.addEventListener('DOMContentLoaded', () => {
   const data = window.KRGEO_DATA || {};
@@ -262,6 +262,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let currentQuizIndex = 0;
 
+  function formatDue(due) {
+    if (!due) return '신규';
+    const diff = due - Date.now();
+    if (diff <= 0) return '지금';
+    const hours = Math.round(diff / (60 * 60 * 1000));
+    if (hours < 24) return `${hours}시간 후`;
+    const days = Math.round(hours / 24);
+    return `${days}일 후`;
+  }
+
   function renderQuiz() {
     if (quizPool.length === 0) {
       quizBox.innerHTML = reviewOnly ? '<p>복습할 문제가 없습니다. 전체 보기로 전환하세요.</p>' : '<p>퀴즈 데이터가 없습니다.</p>';
@@ -270,7 +280,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const q = quizPool[currentQuizIndex % quizPool.length];
     const mem = memoryMap[q.id] || {};
     const dueInfo = mem.due && mem.due < Date.now() ? ' <span style="color:#f59e0b">(복습 권장)</span>' : '';
-    quizBox.innerHTML = `<div class="quiz-question"><h3>${q.q}${dueInfo}</h3><p style="color:var(--muted);font-size:14px;">주제: ${q.topic} | 안정성: ${(mem.stability || 1).toFixed(1)}</p></div><div class="quiz-options">${q.options.map((opt, i) => `<button class="quiz-option" data-index="${i}">${opt}</button>`).join('')}</div>`;
+    const nextDue = formatDue(mem.due);
+    quizBox.innerHTML = `<div class="quiz-question"><h3>${q.q}${dueInfo}</h3><p style="color:var(--muted);font-size:14px;">주제: ${q.topic} | 안정성: ${(mem.stability || 1).toFixed(1)} | 다음: ${nextDue}</p></div><div class="quiz-options">${q.options.map((opt, i) => `<button class="quiz-option" data-index="${i}">${opt}</button>`).join('')}</div>`;
     quizBox.querySelectorAll('.quiz-option').forEach(btn => {
       btn.addEventListener('click', () => handleAnswer(btn, q));
     });
@@ -304,12 +315,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const now = Date.now();
     const prev = memoryMap[q.id] || { stability: 1, last: now };
     let factor = 1.0;
-    if (grade === 'again') factor = 0.4;
-    else if (grade === 'hard') factor = 0.8;
-    else if (grade === 'good') factor = isCorrect ? 2.2 : 1.2;
-    else if (grade === 'easy') factor = isCorrect ? 3.0 : 1.5;
+    if (grade === 'again') factor = 0.3;
+    else if (grade === 'hard') factor = 0.7;
+    else if (grade === 'good') factor = isCorrect ? 2.5 : 1.3;
+    else if (grade === 'easy') factor = isCorrect ? 3.5 : 1.8;
     let newStability = Math.max(prev.stability * factor, 0.5);
-    newStability = Math.min(newStability, 90);
+    newStability = Math.min(newStability, 120);
 
     if (isCorrect && (grade === 'good' || grade === 'easy')) {
       score++;
@@ -323,7 +334,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    const intervalMs = Math.max(newStability * 24 * 60 * 60 * 1000, 30 * 60 * 1000);
+    const intervalMs = Math.max(newStability * 24 * 60 * 60 * 1000, 15 * 60 * 1000);
     memoryMap[q.id] = { last: now, stability: newStability, due: now + intervalMs, lastGrade: grade };
     localStorage.setItem('krgeo_memory', JSON.stringify(memoryMap));
     updateStats();
@@ -336,7 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (gradeDiv) gradeDiv.remove();
     const nextHint = document.createElement('p');
     nextHint.style.cssText = 'color:var(--muted);margin-top:8px;';
-    nextHint.textContent = `등급 적용됨: ${grade} | 새 안정성 ${newStability.toFixed(1)}일`;
+    nextHint.textContent = `등급 적용됨: ${grade} | 새 안정성 ${newStability.toFixed(1)}일 | 다음 복습 ${formatDue(now + intervalMs)}`;
     quizBox.appendChild(nextHint);
   }
 
