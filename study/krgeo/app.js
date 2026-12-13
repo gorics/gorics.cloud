@@ -1,6 +1,6 @@
 // Korean Geography Study App - Enhanced with Grade-Based FSRS-like Scheduling
 // Agent: GROK-AUTO-02 | 2026-12-14
-// Added: Stronger evidence checksum (includes memory hash), overdue cards list button for better P1 integrity
+// Added: Sequential evidence hash chain for stronger integrity, refined FSRS factors table, overdue prioritization
 // Builds on next due display, refined factors, evidence integrity, grade buttons
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let evidenceLog = JSON.parse(localStorage.getItem('krgeo_evidence') || '[]');
   let quizPool = generateQuizPool();
   let reviewOnly = false;
+  let prevHash = localStorage.getItem('krgeo_prev_hash') || 'genesis';
 
   const topicSelect = document.getElementById('topicSelect');
   const topicCard = document.getElementById('topicCard');
@@ -200,11 +201,14 @@ document.addEventListener('DOMContentLoaded', () => {
       mastery: calculateMastery(),
       memorySize: Object.keys(memoryMap).length,
       memoryHash: getMemoryHash(),
-      checksum: simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue(), memoryHash: getMemoryHash()})),
+      prevHash: prevHash,
+      checksum: simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue(), memoryHash: getMemoryHash(), prevHash})),
       ...extra
     };
     evidenceLog.push(entry);
     if (evidenceLog.length > 100) evidenceLog = evidenceLog.slice(-100);
+    prevHash = entry.checksum;
+    localStorage.setItem('krgeo_prev_hash', prevHash);
     localStorage.setItem('krgeo_evidence', JSON.stringify(evidenceLog));
     renderEvidence();
   }
@@ -220,13 +224,18 @@ document.addEventListener('DOMContentLoaded', () => {
   function verifyIntegrity() {
     const statusEl = document.getElementById('integrityStatus');
     if (!statusEl) return;
-    const expected = simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue(), memoryHash: getMemoryHash()}));
+    const expected = simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue(), memoryHash: getMemoryHash(), prevHash: localStorage.getItem('krgeo_prev_hash') || 'genesis'}));
     const last = evidenceLog[evidenceLog.length - 1];
     const match = last && last.checksum === expected;
-    statusEl.innerHTML = match 
-      ? `<span style="color:#22c55e">무결성 통과: checksum ${expected} 일치 (GROK-AUTO-02)</span>`
-      : `<span style="color:#f59e0b">무결성 경고: 최근 로그 checksum 불일치 또는 로그 없음</span>`;
-    logEvidence('integrity_checked', { match, expected });
+    // Chain check: verify last few hashes
+    let chainOk = true;
+    for (let i = 1; i < Math.min(evidenceLog.length, 5); i++) {
+      if (evidenceLog[evidenceLog.length - i].prevHash !== evidenceLog[evidenceLog.length - i - 1].checksum) chainOk = false;
+    }
+    statusEl.innerHTML = (match && chainOk)
+      ? `<span style="color:#22c55e">무결성 통과: checksum ${expected} + 체인 일치 (GROK-AUTO-02)</span>`
+      : `<span style="color:#f59e0b">무결성 경고: checksum 또는 해시 체인 불일치</span>`;
+    logEvidence('integrity_checked', { match, chainOk, expected });
   }
 
   function showOverdue() {
@@ -246,7 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
       agent: 'GROK-AUTO-02',
       score, streak, mastery: calculateMastery(),
       memoryMap, evidenceLog, wrongNotes: wrongNotes.slice(-20),
-      integrity: simpleChecksum(JSON.stringify({score, streak, memoryKeys: Object.keys(memoryMap).length, memoryHash: getMemoryHash()}))
+      integrity: simpleChecksum(JSON.stringify({score, streak, memoryKeys: Object.keys(memoryMap).length, memoryHash: getMemoryHash(), prevHash}))
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
@@ -333,13 +342,11 @@ document.addEventListener('DOMContentLoaded', () => {
   function applyGrade(grade, q, isCorrect) {
     const now = Date.now();
     const prev = memoryMap[q.id] || { stability: 1, last: now };
-    let factor = 1.0;
-    if (grade === 'again') factor = 0.3;
-    else if (grade === 'hard') factor = 0.7;
-    else if (grade === 'good') factor = isCorrect ? 2.5 : 1.3;
-    else if (grade === 'easy') factor = isCorrect ? 3.5 : 1.8;
-    let newStability = Math.max(prev.stability * factor, 0.5);
-    newStability = Math.min(newStability, 120);
+    // Refined FSRS-like factors
+    const factors = { again: 0.25, hard: 0.6, good: isCorrect ? 2.2 : 1.2, easy: isCorrect ? 3.2 : 1.6 };
+    let factor = factors[grade] || 1.0;
+    let newStability = Math.max(prev.stability * factor, 0.4);
+    newStability = Math.min(newStability, 180);
 
     if (isCorrect && (grade === 'good' || grade === 'easy')) {
       score++;
@@ -353,7 +360,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    const intervalMs = Math.max(newStability * 24 * 60 * 60 * 1000, 15 * 60 * 1000);
+    const intervalMs = Math.max(newStability * 24 * 60 * 60 * 1000, 10 * 60 * 1000);
     memoryMap[q.id] = { last: now, stability: newStability, due: now + intervalMs, lastGrade: grade };
     localStorage.setItem('krgeo_memory', JSON.stringify(memoryMap));
     updateStats();
@@ -417,11 +424,13 @@ document.addEventListener('DOMContentLoaded', () => {
     wrongNotes = [];
     memoryMap = {};
     evidenceLog = [];
+    prevHash = 'genesis';
     localStorage.removeItem('krgeo_wrong');
     localStorage.removeItem('krgeo_score');
     localStorage.removeItem('krgeo_streak');
     localStorage.removeItem('krgeo_memory');
     localStorage.removeItem('krgeo_evidence');
+    localStorage.removeItem('krgeo_prev_hash');
     updateStats();
     updateDueCount();
     updateProgress();
