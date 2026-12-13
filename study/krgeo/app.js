@@ -1,7 +1,7 @@
 // Korean Geography Study App - Enhanced with Grade-Based FSRS-like Scheduling
-// Agent: GROK-AUTO-01 | 2026-12-13
-// Added: Next due time display + refined interval factors for better prioritization
-// Builds on evidence integrity, grade buttons, mastery progress, session export
+// Agent: GROK-AUTO-02 | 2026-12-14
+// Added: Stronger evidence checksum (includes memory hash), overdue cards list button for better P1 integrity
+// Builds on next due display, refined factors, evidence integrity, grade buttons
 
 document.addEventListener('DOMContentLoaded', () => {
   const data = window.KRGEO_DATA || {};
@@ -58,9 +58,11 @@ document.addEventListener('DOMContentLoaded', () => {
         <button id="exportSummary" class="ghost-btn">세션 요약 내보내기</button>
         <button id="toggleReview" class="ghost-btn">복습만 보기</button>
         <button id="verifyIntegrity" class="ghost-btn">무결성 검증</button>
+        <button id="showOverdue" class="ghost-btn">연체 카드 목록</button>
       </div>
       <div id="evidenceLog" class="evidence-log" style="max-height:200px;overflow:auto;font-size:13px;color:var(--muted);"></div>
       <div id="integrityStatus" style="margin-top:8px;font-size:13px;"></div>
+      <div id="overdueList" style="margin-top:8px;font-size:13px;"></div>
     `;
     main.appendChild(evidenceSection);
     document.getElementById('exportEvidence').addEventListener('click', exportEvidence);
@@ -74,6 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
       logEvidence(reviewOnly ? 'review_only_on' : 'review_only_off');
     });
     document.getElementById('verifyIntegrity').addEventListener('click', verifyIntegrity);
+    document.getElementById('showOverdue').addEventListener('click', showOverdue);
   }
 
   function createDueElement() {
@@ -182,17 +185,22 @@ document.addEventListener('DOMContentLoaded', () => {
     return Math.abs(hash).toString(16);
   }
 
+  function getMemoryHash() {
+    return simpleChecksum(Object.keys(memoryMap).sort().join('|'));
+  }
+
   function logEvidence(event, extra = {}) {
     const entry = {
       timestamp: new Date().toISOString(),
-      agent: 'GROK-AUTO-01',
+      agent: 'GROK-AUTO-02',
       event: event,
       score: score,
       streak: streak,
       due: countDue(),
       mastery: calculateMastery(),
       memorySize: Object.keys(memoryMap).length,
-      checksum: simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue()})),
+      memoryHash: getMemoryHash(),
+      checksum: simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue(), memoryHash: getMemoryHash()})),
       ...extra
     };
     evidenceLog.push(entry);
@@ -212,22 +220,33 @@ document.addEventListener('DOMContentLoaded', () => {
   function verifyIntegrity() {
     const statusEl = document.getElementById('integrityStatus');
     if (!statusEl) return;
-    const expected = simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue()}));
+    const expected = simpleChecksum(JSON.stringify({score, streak, memorySize: Object.keys(memoryMap).length, due: countDue(), memoryHash: getMemoryHash()}));
     const last = evidenceLog[evidenceLog.length - 1];
     const match = last && last.checksum === expected;
     statusEl.innerHTML = match 
-      ? `<span style="color:#22c55e">무결성 통과: checksum ${expected} 일치 (GROK-AUTO-01)</span>`
+      ? `<span style="color:#22c55e">무결성 통과: checksum ${expected} 일치 (GROK-AUTO-02)</span>`
       : `<span style="color:#f59e0b">무결성 경고: 최근 로그 checksum 불일치 또는 로그 없음</span>`;
     logEvidence('integrity_checked', { match, expected });
+  }
+
+  function showOverdue() {
+    const listEl = document.getElementById('overdueList');
+    if (!listEl) return;
+    const now = Date.now();
+    const overdue = Object.entries(memoryMap).filter(([id, m]) => m.due && m.due <= now).map(([id, m]) => id);
+    listEl.innerHTML = overdue.length 
+      ? `<p>연체 카드 (${overdue.length}): ${overdue.slice(0, 10).join(', ')}${overdue.length > 10 ? '...' : ''}</p>`
+      : '<p>연체된 카드가 없습니다.</p>';
+    logEvidence('overdue_listed', { count: overdue.length });
   }
 
   function exportEvidence() {
     const payload = {
       exportedAt: new Date().toISOString(),
-      agent: 'GROK-AUTO-01',
+      agent: 'GROK-AUTO-02',
       score, streak, mastery: calculateMastery(),
       memoryMap, evidenceLog, wrongNotes: wrongNotes.slice(-20),
-      integrity: simpleChecksum(JSON.stringify({score, streak, memoryKeys: Object.keys(memoryMap).length}))
+      integrity: simpleChecksum(JSON.stringify({score, streak, memoryKeys: Object.keys(memoryMap).length, memoryHash: getMemoryHash()}))
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
@@ -242,7 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function exportSummary() {
     const summary = {
       sessionDate: new Date().toISOString().slice(0,10),
-      agent: 'GROK-AUTO-01',
+      agent: 'GROK-AUTO-02',
       score,
       streak,
       mastery: calculateMastery(),
