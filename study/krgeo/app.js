@@ -1,6 +1,6 @@
 // Korean Geography Study App - Enhanced with Grade-Based FSRS-like Scheduling
-// Agent: GROK-AUTO-02 | 2026-12-14
-// Added: Full evidence hash chain verification + average stability metric for stronger P1 integrity
+// Agent: GROK-AUTO-02 | 2026-12-15
+// Added: Daily review counter + enhanced P1 vertical flow tracking with evidence integrity
 // Builds on due-soon list (GROK-AUTO-01), sequential hash chain, refined FSRS factors
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -18,6 +18,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let quizPool = generateQuizPool();
   let reviewOnly = false;
   let prevHash = localStorage.getItem('krgeo_prev_hash') || 'genesis';
+  let dailyReviews = parseInt(localStorage.getItem('krgeo_daily_reviews') || '0');
+  let lastReviewDate = localStorage.getItem('krgeo_last_date') || '';
 
   const topicSelect = document.getElementById('topicSelect');
   const topicCard = document.getElementById('topicCard');
@@ -61,6 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <button id="verifyIntegrity" class="ghost-btn">무결성 검증 (전체 체인)</button>
         <button id="showOverdue" class="ghost-btn">연체 카드 목록</button>
         <button id="showDueSoon" class="ghost-btn">24시간 내 복습</button>
+        <button id="showDaily" class="ghost-btn">오늘 복습 현황</button>
       </div>
       <div id="evidenceLog" class="evidence-log" style="max-height:200px;overflow:auto;font-size:13px;color:var(--muted);"></div>
       <div id="integrityStatus" style="margin-top:8px;font-size:13px;"></div>
@@ -82,6 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('verifyIntegrity').addEventListener('click', verifyIntegrity);
     document.getElementById('showOverdue').addEventListener('click', showOverdue);
     document.getElementById('showDueSoon').addEventListener('click', showDueSoon);
+    document.getElementById('showDaily').addEventListener('click', showDailyProgress);
   }
 
   function createDueElement() {
@@ -279,6 +283,19 @@ document.addEventListener('DOMContentLoaded', () => {
     logEvidence('due_soon_listed', { count: dueSoon.length });
   }
 
+  function showDailyProgress() {
+    const today = new Date().toISOString().slice(0, 10);
+    if (lastReviewDate !== today) {
+      dailyReviews = 0;
+      lastReviewDate = today;
+      localStorage.setItem('krgeo_daily_reviews', '0');
+      localStorage.setItem('krgeo_last_date', today);
+    }
+    const listEl = document.getElementById('dueSoonList');
+    if (listEl) listEl.innerHTML = `<p>오늘(${today}) 복습 횟수: ${dailyReviews}회 | 목표: 20회 (P1 수직 흐름 촉진)</p>`;
+    logEvidence('daily_progress_checked', { dailyReviews, date: today });
+  }
+
   function exportEvidence() {
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -393,10 +410,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const intervalMs = Math.max(newStability * 24 * 60 * 60 * 1000, 10 * 60 * 1000);
     memoryMap[q.id] = { last: now, stability: newStability, due: now + intervalMs, lastGrade: grade };
     localStorage.setItem('krgeo_memory', JSON.stringify(memoryMap));
+    
+    // Daily review tracking
+    const today = new Date().toISOString().slice(0, 10);
+    if (lastReviewDate !== today) {
+      dailyReviews = 0;
+      lastReviewDate = today;
+    }
+    dailyReviews++;
+    localStorage.setItem('krgeo_daily_reviews', dailyReviews);
+    localStorage.setItem('krgeo_last_date', today);
+    
     updateStats();
     updateDueCount();
     updateProgress();
-    logEvidence('quiz_graded', { grade, isCorrect, stability: newStability.toFixed(1) });
+    logEvidence('quiz_graded', { grade, isCorrect, stability: newStability.toFixed(1), dailyReviews });
 
     const gradeDiv = quizBox.querySelector('.grade-buttons');
     if (gradeDiv) gradeDiv.remove();
@@ -460,6 +488,10 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.removeItem('krgeo_memory');
     localStorage.removeItem('krgeo_evidence');
     localStorage.removeItem('krgeo_prev_hash');
+    localStorage.removeItem('krgeo_daily_reviews');
+    localStorage.removeItem('krgeo_last_date');
+    dailyReviews = 0;
+    lastReviewDate = '';
     updateStats();
     updateDueCount();
     updateProgress();
