@@ -1,6 +1,6 @@
 // Korean Geography Study App - Enhanced with Spaced Review, Evidence Log & Knowledge Map
 // Agent: GROK-AUTO-02 | 2026-12-18
-// Improvements: daily review + evidence count UI, JSON evidence export with chain verification, session summary, stronger P1 integrity display
+// Improvements: due cards count UI, enhanced session summary with chain status, stronger P1 integrity display
 // P1 learning vertical flow: topics → quiz → spaced review → evidence → knowledge map
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -96,10 +96,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     return { valid, count: evidenceLog.length, lastHash: prevHash, brokenAt };
   }
 
+  function getDueCount() {
+    const now = Date.now();
+    return Object.values(memoryMap).filter(m => (m.due || 0) <= now).length;
+  }
+
   function updateIntegrityDisplay() {
     const el = document.getElementById('integrityStatus');
     if (el) {
-      el.textContent = `증거 ${evidenceLog.length}건 | 오늘 복습 ${dailyReviews} | 해시 ${prevHash.slice(0,8)}...`;
+      const due = getDueCount();
+      el.textContent = `증거 ${evidenceLog.length}건 | 오늘 복습 ${dailyReviews} | due ${due} | 해시 ${prevHash.slice(0,8)}...`;
     }
   }
 
@@ -310,6 +316,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         dailyReviews,
         score,
         streak,
+        dueCount: getDueCount(),
         evidenceCount: evidenceLog.length,
         chainValid: verified.valid,
         lastHash: prevHash,
@@ -325,7 +332,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       await addEvidence('export', { count: evidenceLog.length, valid: verified.valid });
     });
     updateIntegrityDisplay();
-    document.getElementById('sessionSummary').textContent = `세션: 점수 ${score}, 연속 ${streak}, 오늘 복습 ${dailyReviews}`;
+    const chainStatus = evidenceLog.length > 0 ? 'chain pending verify' : 'empty';
+    document.getElementById('sessionSummary').textContent = `세션: 점수 ${score}, 연속 ${streak}, 오늘 복습 ${dailyReviews}, due ${getDueCount()}, 증거 ${evidenceLog.length}건 (${chainStatus})`;
   }
 
   topicSelect.addEventListener('change', (e) => {
@@ -362,5 +370,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderChecklist();
   updateStats();
   renderKnowledgeMap();
-  await addEvidence('session_start', { dailyReviews, score, agent: 'GROK-AUTO-02' });
+  await addEvidence('session_start', { dailyReviews, score, agent: 'GROK-AUTO-02', due: getDueCount() });
 });
