@@ -1,10 +1,9 @@
 // Korean Geography Study App - Enhanced with Spaced Review, Evidence Log & Knowledge Map
-// Agent: GROK-AUTO-01 | 2026-12-17
-// Restored and enhanced full functional implementation for P1 learning vertical flow
-// Features: topics, compares, quiz with shuffling, wrong notes, checklist, simple FSRS-like spaced review,
-// evidence hash chain, knowledge map visualization, daily review tracking
+// Agent: GROK-AUTO-01 | 2026-12-18
+// Improved evidence integrity with chain verification and stronger hash
+// P1 learning vertical flow: topics → quiz → spaced review → evidence → knowledge map
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   const data = window.KRGEO_DATA || {};
   const topics = data.topics || [];
   const compares = data.compares || [];
@@ -51,7 +50,15 @@ document.addEventListener('DOMContentLoaded', () => {
     topicSelect.appendChild(opt);
   });
 
-  function simpleHash(str) {
+  async function computeHash(str) {
+    if (window.crypto && crypto.subtle) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(str);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+    }
+    // Fallback simple hash
     let hash = 0;
     for (let i = 0; i < str.length; i++) {
       hash = ((hash << 5) - hash) + str.charCodeAt(i);
@@ -60,14 +67,29 @@ document.addEventListener('DOMContentLoaded', () => {
     return Math.abs(hash).toString(16);
   }
 
-  function addEvidence(event, details) {
+  async function addEvidence(event, details) {
     const ts = new Date().toISOString();
     const payload = JSON.stringify({ event, details, ts, prev: prevHash });
-    const hash = simpleHash(payload);
+    const hash = await computeHash(payload);
     evidenceLog.push({ ts, event, details, hash, prevHash });
     prevHash = hash;
     localStorage.setItem('krgeo_evidence', JSON.stringify(evidenceLog.slice(-100)));
     localStorage.setItem('krgeo_prev_hash', prevHash);
+  }
+
+  async function verifyEvidenceChain() {
+    let currentPrev = 'genesis';
+    let valid = true;
+    for (const entry of evidenceLog) {
+      const payload = JSON.stringify({ event: entry.event, details: entry.details, ts: entry.ts, prev: currentPrev });
+      const expected = await computeHash(payload);
+      if (expected !== entry.hash || entry.prevHash !== currentPrev) {
+        valid = false;
+        break;
+      }
+      currentPrev = entry.hash;
+    }
+    return { valid, count: evidenceLog.length, lastHash: prevHash };
   }
 
   function renderTopic(index) {
@@ -111,7 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
     compares.forEach(([title, desc]) => {
       pool.push({
         id: `cmp-${title}`,
-        q: `${title} 비교에서 옯바른 설명은?`,
+        q: `${title} 비교에서 옮바른 설명은?`,
         options: [desc, '반대 설명', '무관한 내용', '불확실'],
         correct: 0,
         topic: '비교',
@@ -180,7 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function handleAnswer(btn, q, correctNew) {
+  async function handleAnswer(btn, q, correctNew) {
     const idx = parseInt(btn.dataset.index);
     const isCorrect = idx === correctNew;
     btn.classList.add(isCorrect ? 'correct' : 'wrong');
@@ -197,13 +219,13 @@ document.addEventListener('DOMContentLoaded', () => {
     dailyReviews++;
     localStorage.setItem('krgeo_daily_reviews', dailyReviews);
     updateStats();
-    addEvidence(isCorrect ? 'correct' : 'incorrect', { id: q.id, topic: q.topic });
+    await addEvidence(isCorrect ? 'correct' : 'incorrect', { id: q.id, topic: q.topic });
     document.getElementById('gradeButtons').style.display = 'block';
     quizBox.querySelectorAll('.grade').forEach(gbtn => {
-      gbtn.addEventListener('click', () => {
+      gbtn.addEventListener('click', async () => {
         const grade = parseInt(gbtn.dataset.grade);
         updateMemory(q.id, grade);
-        addEvidence('graded', { id: q.id, grade });
+        await addEvidence('graded', { id: q.id, grade });
         currentQuizIndex++;
         renderQuiz();
       });
@@ -245,8 +267,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }).join('');
     const mapSection = document.createElement('section');
     mapSection.className = 'panel span-2';
-    mapSection.innerHTML = `<div class="panel-head"><h2>지식 지도 (Knowledge Map)</h2></div><div class="compare-list">${mapHtml}</div>`;
+    mapSection.innerHTML = `<div class="panel-head"><h2>지식 지도 (Knowledge Map)</h2><button id="verifyBtn" class="ghost-btn">증거 체인 검증</button></div><div class="compare-list">${mapHtml}</div><div id="verifyResult" style="margin-top:8px;font-size:14px;"></div>`;
     document.querySelector('.grid').appendChild(mapSection);
+    document.getElementById('verifyBtn').addEventListener('click', async () => {
+      const result = await verifyEvidenceChain();
+      document.getElementById('verifyResult').innerHTML = result.valid 
+        ? `<span style="color:#22c55e;">✓ 체인 무결성 확인 (${result.count}건, last: ${result.lastHash.slice(0,8)}...)</span>`
+        : `<span style="color:#ef4444;">✗ 체인 불일치 발견</span>`;
+    });
   }
 
   topicSelect.addEventListener('change', (e) => {
@@ -282,5 +310,5 @@ document.addEventListener('DOMContentLoaded', () => {
   renderChecklist();
   updateStats();
   renderKnowledgeMap();
-  addEvidence('session_start', { dailyReviews, score });
+  await addEvidence('session_start', { dailyReviews, score });
 });
