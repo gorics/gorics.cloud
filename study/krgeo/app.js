@@ -1,7 +1,7 @@
 // Korean Geography Study App - Enhanced with Spaced Review, Evidence Log & Knowledge Map
-// Agent: GROK-AUTO-02 | 2026-12-18
-// Improvements: due cards count UI, enhanced session summary with chain status, stronger P1 integrity display
-// P1 learning vertical flow: topics → quiz → spaced review → evidence → knowledge map
+// Agent: GROK-AUTO-01 | 2026-12-19
+// Improvements: due-only quiz mode toggle, stronger due prioritization, session evidence with due count
+// P1 learning vertical flow: topics → quiz (due-first) → spaced review → evidence → knowledge map
 
 document.addEventListener('DOMContentLoaded', async () => {
   const data = window.KRGEO_DATA || {};
@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let dailyReviews = parseInt(localStorage.getItem('krgeo_daily_reviews') || '0');
   let lastReviewDate = localStorage.getItem('krgeo_last_date') || '';
   let currentQuizIndex = 0;
+  let dueOnlyMode = localStorage.getItem('krgeo_due_only') === 'true';
   let quizPool = generateQuizPool();
 
   // Elements
@@ -105,7 +106,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const el = document.getElementById('integrityStatus');
     if (el) {
       const due = getDueCount();
-      el.textContent = `증거 ${evidenceLog.length}건 | 오늘 복습 ${dailyReviews} | due ${due} | 해시 ${prevHash.slice(0,8)}...`;
+      el.textContent = `증거 ${evidenceLog.length}건 | 오늘 복습 ${dailyReviews} | due ${due} | 해시 ${prevHash.slice(0,8)}... | mode:${dueOnlyMode ? 'due' : 'all'}`;
     }
   }
 
@@ -176,6 +177,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function prioritizePool() {
     quizPool.sort((a, b) => getDuePriority(a) - getDuePriority(b));
+    if (dueOnlyMode) {
+      const now = Date.now();
+      quizPool = quizPool.filter(item => {
+        const mem = memoryMap[item.id] || { due: 0 };
+        return (mem.due || 0) <= now;
+      });
+      if (quizPool.length === 0) {
+        quizPool = generateQuizPool(); // fallback
+        dueOnlyMode = false;
+        localStorage.setItem('krgeo_due_only', 'false');
+      }
+    }
   }
 
   function updateMemory(id, grade) {
@@ -202,7 +215,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     quizBox.innerHTML = `
       <div class="question">
         <h3>${q.q}</h3>
-        <p style="color:var(--muted);font-size:14px;">주제: ${q.topic} | 복습 우선</p>
+        <p style="color:var(--muted);font-size:14px;">주제: ${q.topic} | ${dueOnlyMode ? 'Due Only' : '복습 우선'}</p>
       </div>
       <div class="quiz-options">
         ${shuffledOpts.map((opt, i) => `<button class="quiz-option" data-index="${i}" data-orig="${opt.orig}">${opt.text}</button>`).join('')}
@@ -290,6 +303,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <h2>지식 지도 (Knowledge Map)</h2>
         <div>
           <span id="integrityStatus" style="font-size:13px;color:var(--muted);margin-right:12px;">증거 로딩중...</span>
+          <button id="dueToggleBtn" class="ghost-btn">${dueOnlyMode ? 'All Mode' : 'Due Only'}</button>
           <button id="verifyBtn" class="ghost-btn">증거 체인 검증</button>
           <button id="exportBtn" class="ghost-btn">증거 내보내기</button>
         </div>
@@ -299,6 +313,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       <div id="sessionSummary" style="margin-top:8px;font-size:13px;color:var(--muted);"></div>
     `;
     document.querySelector('.grid').appendChild(mapSection);
+    document.getElementById('dueToggleBtn').addEventListener('click', () => {
+      dueOnlyMode = !dueOnlyMode;
+      localStorage.setItem('krgeo_due_only', dueOnlyMode);
+      quizPool = generateQuizPool();
+      currentQuizIndex = 0;
+      renderQuiz();
+      updateIntegrityDisplay();
+      document.getElementById('dueToggleBtn').textContent = dueOnlyMode ? 'All Mode' : 'Due Only';
+    });
     document.getElementById('verifyBtn').addEventListener('click', async () => {
       const result = await verifyEvidenceChain();
       const el = document.getElementById('verifyResult');
@@ -312,11 +335,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       const verified = await verifyEvidenceChain();
       const exportData = {
         exportedAt: new Date().toISOString(),
-        agent: 'GROK-AUTO-02',
+        agent: 'GROK-AUTO-01',
         dailyReviews,
         score,
         streak,
         dueCount: getDueCount(),
+        dueOnlyMode,
         evidenceCount: evidenceLog.length,
         chainValid: verified.valid,
         lastHash: prevHash,
@@ -370,5 +394,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderChecklist();
   updateStats();
   renderKnowledgeMap();
-  await addEvidence('session_start', { dailyReviews, score, agent: 'GROK-AUTO-02', due: getDueCount() });
+  await addEvidence('session_start', { dailyReviews, score, agent: 'GROK-AUTO-01', due: getDueCount(), dueOnly: dueOnlyMode });
 });
