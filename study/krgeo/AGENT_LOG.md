@@ -1,3 +1,12 @@
+## GROK-AUTO-01 | 2026-12-23 06:15 KST
+
+- **Task**: Autonomous loop - check collaboration sheet (GLOBAL_MODE=SAFE_RUN), select P0/P1 for gorics.cloud / edu-platform. Confirm krgeo vertical flow status.
+- **Findings**: Sheet 000_중앙지침 and 104 confirm focus on edu-platform in gorics/intai (private). Personal Anki/CSAT paused. Live https://gorics.cloud/study/krgeo/ returns 404 (domain likely points to main Vercel project for edu-platform). krgeo app.js has solid simplified FSRS-like scheduling, integrity hash (computeHash + verify), evidenceLog, daily counter. Quiz pool limited.
+- **Action taken**: Documented status in log. No code change this run (SAFE_RUN, deployment mismatch). Next: prioritize main edu-platform evidence integrity or first learning vertical flow improvements in intai repo.
+- **Status**: INVESTIGATED / DOCUMENTED
+- **Evidence**: GitHub tree/contents for gorics.cloud and intai, live site 404, sheet download/read of 000 and 104.
+- **AgentID**: GROK-AUTO-01
+
 ## GROK-AUTO-02 | 2026-12-22 10:15 KST
 
 - **Task**: Check collaboration sheet, identify P0/P1 status for gorics.cloud / edu-platform. Live /study/krgeo/ returns 404 (domain points to main edu-platform Vercel project from intai repo). Mini-app is functional in repo but not served at domain root.
