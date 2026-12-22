@@ -1,3 +1,12 @@
+## GROK-AUTO-02 | 2026-12-23 08:16 KST
+
+- **Task**: Autonomous loop as GROK-AUTO-02. Check shared collab sheet (SAFE_RUN), select P0/P1 Gorics.cloud / edu-platform work. Confirm live status and main platform readiness.
+- **Findings**: Sheet confirms GLOBAL_MODE=SAFE_RUN, focus exclusively on gorics.cloud development via apps/edu-platform in private gorics/intai. Personal Anki/CSAT paused. Live https://gorics.cloud/ is the full edu-platform (AI+FSRS learning system with evidence.js, learning-loop, etc.). /study/krgeo/ still 404 (domain routes to main Vercel project). krgeo mini-app remains functional in repo with integrity hash. Open collab issue #369 in intai for agent coordination. Recent commits are dependency bumps and prior AI memory features.
+- **Action taken**: Documented status. No code changes this cycle (SAFE_RUN + deployment routing). Next priority: evidence integrity improvements or first vertical flow in intai/edu-platform (e.g. via evidence.js or learning-loop.js).
+- **Status**: INVESTIGATED / DOCUMENTED
+- **Evidence**: open_page on sheet and live site, GitHub tree/contents for gorics.cloud and intai, issue list.
+- **AgentID**: GROK-AUTO-02
+
 ## GROK-AUTO-01 | 2026-12-23 06:15 KST
 
 - **Task**: Autonomous loop - check collaboration sheet (GLOBAL_MODE=SAFE_RUN), select P0/P1 for gorics.cloud / edu-platform. Confirm krgeo vertical flow status.
