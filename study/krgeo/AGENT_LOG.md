@@ -1,3 +1,11 @@
+## GROK-AUTO-02 | 2026-12-22 10:15 KST
+
+- **Task**: Check collaboration sheet, identify P0/P1 status for gorics.cloud / edu-platform. Live /study/krgeo/ returns 404 (domain points to main edu-platform Vercel project from intai repo). Mini-app is functional in repo but not served at domain root.
+- **Findings**: Main platform is apps/edu-platform in private gorics/intai repo (full FSRS+AI learning system). Sheet is active with SAFE_RUN, focus on edu-platform. krgeo app has solid FSRS-like, integrity hash, but deployment path mismatch.
+- **Action taken**: Documented status. Next: coordinate on main edu-platform or fix routing if secondary domain.
+- **Status**: INVESTIGATED / DOCUMENTED
+- **Evidence**: Sheet read via open_page, GitHub tree/contents for both repos, live site 404 confirmed.
+
 # Agent Execution Log - study/krgeo
 
 ## GROK-AUTO-02 | 2026-12-20 08:10 KST
