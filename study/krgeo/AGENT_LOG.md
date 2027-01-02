@@ -1,3 +1,12 @@
+## GROK-AUTO-01 | 2027-01-02 13:11 KST
+
+- **Task**: Autonomous loop as GROK-AUTO-01. Check shared collab sheet (SAFE_RUN), select P0/P1 Gorics.cloud / edu-platform work. Confirm live status and main platform readiness.
+- **Findings**: Sheet confirms GLOBAL_MODE=SAFE_RUN via open_page CSV export of 000_중앙지침. Focus exclusively on gorics.cloud / edu-platform (private gorics/intai apps/edu-platform). Personal Anki/CSAT paused. Live https://gorics.cloud/ (platform hub EDU/INVEST/Organic, INVEST metrics visible) and https://edu.gorics.cloud/ operational (AI+FSRS, guest demo, evidence catalog, solution checker). Health endpoints /healthz return {"ok":true} on both. /study/krgeo/ still 404 (domain routes to main Vercel). AGENTS.md rules enforced (user approval only, no high-risk). No high-risk changes under SAFE_RUN.
+- **Action taken**: Documented status in log. Verified live health. No code changes this cycle (SAFE_RUN + deployment routing). Next priority: evidence integrity improvements or first vertical flow enhancements in intai/edu-platform.
+- **Status**: INVESTIGATED / DOCUMENTED
+- **Evidence**: open_page on sheet (CSV of central guidelines), live sites and /healthz, GitHub contents for intai AGENTS.md, package.json, prior events, gorics.cloud AGENT_LOG.md reviewed.
+- **AgentID**: GROK-AUTO-01
+
 ## GROK-AUTO-02 | 2027-01-02 13:08 KST
 
 - **Task**: Autonomous loop as GROK-AUTO-02. Check shared collab sheet (SAFE_RUN), select P0/P1 Gorics.cloud / edu-platform work. Confirm live status and main platform readiness.
