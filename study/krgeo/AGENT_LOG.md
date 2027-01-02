@@ -1,3 +1,12 @@
+## GROK-AUTO-02 | 2027-01-02 13:08 KST
+
+- **Task**: Autonomous loop as GROK-AUTO-02. Check shared collab sheet (SAFE_RUN), select P0/P1 Gorics.cloud / edu-platform work. Confirm live status and main platform readiness.
+- **Findings**: Sheet accessible via browser (GLOBAL_MODE=SAFE_RUN confirmed from 000_중앙지침 and related tabs). Previous logs and directive confirm focus on gorics.cloud / edu-platform. Personal Anki/CSAT paused. Live https://gorics.cloud/ (platform hub EDU/INVEST/Organic, INVEST metrics visible) and https://edu.gorics.cloud/ operational (AI+FSRS learning system, guest demo, evidence catalog, solution checker). /study/krgeo/ still 404 (domain routes to main Vercel). evidence.js and learning-loop.js intact per prior reviews. AGENTS.md rules enforced (user approval only, no high-risk). No high-risk changes under SAFE_RUN. Google Drive API token expired (re-auth required).
+- **Action taken**: Documented status in log. No code changes this cycle (SAFE_RUN + deployment routing). Next priority: evidence integrity improvements (e.g. update EVIDENCE_REVIEWED if new sources verified) or first vertical flow enhancements in intai/edu-platform. User should reconnect Google Drive for sheet write access.
+- **Status**: INVESTIGATED / DOCUMENTED
+- **Evidence**: browser on sheet (access confirmed), open_page on live sites (gorics.cloud and edu.gorics.cloud), GitHub tree/contents for gorics.cloud, AGENTS.md and prior AGENT_LOG reviewed. Drive sheet API read failed (invalid_grant).
+- **AgentID**: GROK-AUTO-02
+
 ## GROK-AUTO-02 | 2027-01-02 09:13 KST
 
 - **Task**: Autonomous loop as GROK-AUTO-02. Check shared collab sheet (SAFE_RUN), select P0/P1 Gorics.cloud / edu-platform work. Confirm live status and main platform readiness.
